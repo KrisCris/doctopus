@@ -1,6 +1,10 @@
 // The doctopus web app: drop a document, then browse and download its
 // conversion. The converter runs in worker.js; this file is the page.
 //
+// `doctopus view FILE` serves the page too, marked `data-served`, with the
+// conversion of that one file. The page then gets it from that server and
+// shows each new conversion when the file changes (see `follow`).
+//
 // The address of the page names the file shown: `#/report.parts/emb1/Budget.md`.
 // Links between converted files point at such addresses (see the doctopus-web
 // crate's html module), so following them, and going back, needs no code here.
@@ -47,6 +51,7 @@ const ICONS = {
 };
 
 const $ = (id) => document.getElementById(id);
+const served = document.documentElement.hasAttribute('data-served');
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 const darkScheme = matchMedia('(prefers-color-scheme: dark)');
 
@@ -95,7 +100,17 @@ class Converter {
   }
 }
 
-const converter = new Converter();
+// The conversion `doctopus view` serves; its API is described in the
+// doctopus-web crate's serve module.
+class Served {
+  async call(type) {
+    if (type === 'hello') return fetchJson('api/hello');
+    if (type === 'zip') return { bytes: new Uint8Array(await fetchBytes('api/zip')) };
+    throw new Error(`${type} is not served`);
+  }
+}
+
+const converter = served ? new Served() : new Converter();
 
 // ---------------------------------------------------------------------------
 // State
@@ -142,6 +157,7 @@ let dragDepth = 0;
 addEventListener('dragenter', (event) => {
   if (!hasFiles(event)) return;
   event.preventDefault();
+  if (served) return;
   dragDepth += 1;
   $('dropzone').hidden = false;
 });
@@ -160,6 +176,10 @@ addEventListener('drop', (event) => {
   event.preventDefault();
   dragDepth = 0;
   $('dropzone').hidden = true;
+  if (served) {
+    toast('This page shows the file doctopus view was given. Run doctopus view on another file to see it.');
+    return;
+  }
   const [file] = event.dataTransfer.files;
   if (event.dataTransfer.files.length > 1) toast(`Converting ${file.name}; drop one file at a time.`);
   if (file) convert(file);
@@ -208,6 +228,96 @@ function load({ manifest, files, html }) {
   history.replaceState(null, '', addressOf(first));
   showFile(first);
 }
+
+// ---------------------------------------------------------------------------
+// A conversion served by `doctopus view`
+
+if (served) follow();
+
+// Show the served conversion, then ask every second whether the file has
+// changed; the server converts it again when it has.
+async function follow() {
+  for (const id of ['open', 'failure-open']) $(id).hidden = true;
+  $('busy-text').textContent = 'Converting…';
+  show('busy');
+  let shown = null;
+  // Requests that failed in a row: a browser drops one now and then, when
+  // the computer's network changes, say.
+  let failed = 0;
+  for (;;) {
+    let state;
+    try {
+      state = await fetchJson('api/state');
+      failed = 0;
+    } catch {
+      failed += 1;
+      if (failed >= 3) banner('doctopus view is not answering: changes to the file do not show here until it does.');
+      await sleep(failed >= 3 ? 5000 : 1000);
+      continue;
+    }
+    if (state.generation !== shown) {
+      try {
+        await loadServed();
+        shown = state.generation;
+      } catch (err) {
+        // Most likely the file changed again meanwhile: the next round loads
+        // the newer conversion.
+        if (shown === null) {
+          $('failure-title').textContent = 'The conversion could not be loaded';
+          $('failure-text').textContent = err.message;
+          show('failure');
+        }
+      }
+    }
+    banner(
+      state.error &&
+        `${current?.manifest.source ?? 'The file'} changed, but could not be converted again: ${state.error}. ` +
+          'This is the last conversion that worked.',
+    );
+    await sleep(document.hidden ? 5000 : 1000);
+  }
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function loadServed() {
+  const { generation, manifest, html } = await fetchJson('api/conversion');
+  const files = await Promise.all(
+    manifest.files.map(async ({ path }) => ({
+      path,
+      bytes: new Uint8Array(await fetchBytes(`api/files/${generation}/${path.split('/').map(encodeURIComponent).join('/')}`)),
+    })),
+  );
+  // Stay where the reader was.
+  const was = selected && { path: selected, top: $('scroll').scrollTop };
+  load({ manifest, files, html });
+  if (was && selected === was.path) $('scroll').scrollTop = was.top;
+}
+
+async function fetchOk(path) {
+  const response = await fetch(path, { cache: 'no-store' });
+  if (!response.ok) throw new Error(`${response.status} ${(await response.text()).trim()}`);
+  return response;
+}
+
+async function fetchJson(path) {
+  return (await fetchOk(path)).json();
+}
+
+async function fetchBytes(path) {
+  return (await fetchOk(path)).arrayBuffer();
+}
+
+function banner(message) {
+  const el = $('banner');
+  el.hidden = !message;
+  el.textContent = message || '';
+}
+
+// ---------------------------------------------------------------------------
+// The page's state
 
 function show(state) {
   $('main').dataset.state = state;

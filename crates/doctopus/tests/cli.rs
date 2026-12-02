@@ -578,3 +578,80 @@ fn converted_word_documents_keep_their_formatting() {
          ```\nmake all\n    make install\n```\n"
     );
 }
+
+#[test]
+fn view_serves_the_conversion_and_follows_changes() {
+    use std::io::{BufRead, BufReader, Read};
+    use std::net::TcpStream;
+    use std::process::{Child, Stdio};
+    use std::time::{Duration, Instant};
+
+    /// Stops the server when the test ends, however it ends.
+    struct Server(Child);
+    impl Drop for Server {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+
+    let dir = Scratch::new("view");
+    let file = dir.path("notes.txt");
+    fs::write(&file, "first\n").unwrap();
+    let mut server = Server(
+        Command::new(env!("CARGO_BIN_EXE_doctopus"))
+            .args(["view", "--no-open", "notes.txt"])
+            .current_dir(&dir.0)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap(),
+    );
+    let url = BufReader::new(server.0.stdout.take().unwrap())
+        .lines()
+        .map(Result::unwrap)
+        .find_map(|line| line.strip_prefix("url: ").map(String::from))
+        .unwrap();
+    let (host, base) = url
+        .strip_prefix("http://127.0.0.1:")
+        .and_then(|rest| rest.split_once('/'))
+        .map(|(port, base)| (format!("127.0.0.1:{port}"), base.to_string()))
+        .unwrap();
+    let get = |path: &str| -> (String, String) {
+        let mut stream = TcpStream::connect(&host).unwrap();
+        write!(stream, "GET /{base}{path} HTTP/1.1\r\nHost: {host}\r\n\r\n").unwrap();
+        let mut response = String::new();
+        stream.read_to_string(&mut response).unwrap();
+        let (head, body) = response.split_once("\r\n\r\n").unwrap();
+        (head.lines().next().unwrap().to_string(), body.to_string())
+    };
+
+    let (status, page) = get("");
+    assert_eq!(status, "HTTP/1.1 200 OK");
+    assert!(page.contains("<html lang=\"en\" data-served>"), "{page}");
+    let (_, conversion) = get("api/conversion");
+    assert!(conversion.contains("\"generation\":1"), "{conversion}");
+    assert!(conversion.contains("first"), "{conversion}");
+
+    // A new size is a change even where file times are coarse.
+    fs::write(&file, "second version\n").unwrap();
+    let deadline = Instant::now() + Duration::from_secs(20);
+    loop {
+        let (_, state) = get("api/state");
+        if state.contains("\"generation\":2") {
+            break;
+        }
+        assert!(Instant::now() < deadline, "no new conversion: {state}");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let (_, conversion) = get("api/conversion");
+    assert!(conversion.contains("second version"), "{conversion}");
+}
+
+#[test]
+fn view_fails_before_serving_a_file_it_cannot_read() {
+    let dir = Scratch::new("view-missing");
+    let run = dir.run(&["view", "--no-open", "missing.docx"]);
+    assert_eq!(run.code(), 1, "{}", run.stderr());
+    assert!(run.stdout().is_empty(), "{}", run.stdout());
+}

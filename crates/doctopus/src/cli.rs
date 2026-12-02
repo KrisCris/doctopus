@@ -24,6 +24,7 @@ Addresses name a file or something inside it:
 
 Start with `doctopus info FILE`, then `doctopus read FILE`, or write
 Markdown files to read later with `doctopus convert FILE`.
+`doctopus view FILE` shows that conversion in the browser.
 `doctopus guide` explains the whole workflow.";
 
 const AFTER_LONG_HELP: &str = "\
@@ -42,6 +43,7 @@ Exit codes:
 
 Start with `doctopus info FILE`, then `doctopus read FILE`, or write
 Markdown files to read later with `doctopus convert FILE`.
+`doctopus view FILE` shows that conversion in the browser.
 `doctopus guide` explains the whole workflow.";
 
 /// Read Word, Excel, PowerPoint, Visio and PDF files, and everything
@@ -92,6 +94,15 @@ pub(crate) enum Command {
     /// parts, with its own Markdown file and parts. Links between the files
     /// are relative, so the output can be moved as a whole.
     Convert(ConvertArgs),
+    /// Show a document's conversion in the browser, as `convert` would
+    /// write it.
+    ///
+    /// Serves the web app on 127.0.0.1 with the converted files: the
+    /// Markdown rendered with its pictures, diagrams and equations, and
+    /// every file in a tree, each one downloadable. Prints the page's
+    /// address and opens it. When the file changes, the page shows the new
+    /// conversion. Runs until stopped, with Ctrl-C.
+    View(ViewArgs),
     /// List the file formats doctopus reads.
     Formats(FormatsArgs),
     /// Print a usage guide written for coding agents.
@@ -252,6 +263,25 @@ pub(crate) struct ConvertArgs {
 }
 
 #[derive(Debug, Args)]
+pub(crate) struct ViewArgs {
+    /// File to show; `FILE#id` shows an embedded document.
+    #[arg(value_name = "ADDRESS")]
+    pub(crate) address: String,
+
+    /// Port to serve on, of 127.0.0.1 only; 0 takes any free port.
+    #[arg(long, value_name = "N", default_value_t = 0)]
+    pub(crate) port: u16,
+
+    /// Print the address without opening a browser.
+    #[arg(long)]
+    pub(crate) no_open: bool,
+
+    /// Show spreadsheet formulas next to their values.
+    #[arg(long)]
+    pub(crate) formulas: bool,
+}
+
+#[derive(Debug, Args)]
 pub(crate) struct FormatsArgs {
     /// Print JSON.
     #[arg(long)]
@@ -271,8 +301,8 @@ pub(crate) fn args() -> Vec<OsString> {
 }
 
 fn is_implicit_read(first: &str) -> bool {
-    const COMMANDS: [&str; 7] = [
-        "read", "info", "extract", "convert", "formats", "guide", "help",
+    const COMMANDS: [&str; 8] = [
+        "read", "info", "extract", "convert", "view", "formats", "guide", "help",
     ];
     !first.starts_with('-')
         && !COMMANDS.contains(&first)

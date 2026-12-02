@@ -167,6 +167,7 @@ the content as Markdown, `convert FILE` to write it all out as Markdown files.
 | `doctopus read FILE` | The content as Markdown, a page at a time (`doctopus FILE` is short for this) |
 | `doctopus extract FILE [-o DIR]` | Save every image, embedded document and attachment, nested ones included (to `NAME.parts/` next to the file by default) |
 | `doctopus convert FILE... [-o DIR]` | Write each file, and every document inside it, as Markdown files with their pictures and attachments (next to the file by default) |
+| `doctopus view FILE` | Show that conversion in the browser, served from this computer, and show it again whenever the file changes |
 | `doctopus formats` | The supported formats and extensions |
 | `doctopus guide` | A usage guide written for agents |
 
@@ -250,6 +251,23 @@ a tree, renders each Markdown file with its pictures, diagrams and
 equations, follows the links between them, and downloads any file or all
 of them as a zip file. The page is [`crates/doctopus-web`](crates/doctopus-web); build it
 yourself with `scripts/build-web.sh`.
+
+**`doctopus view FILE`** shows a file from your computer the same way,
+from the command line: it converts the file, serves that page and the
+converted files on `127.0.0.1`, and opens the page in your browser. When
+the file changes, the page shows the new conversion. The command prints the
+page's address and runs until you stop it. Ask your coding agent to show
+you a document, and it can start this for you.
+
+```sh
+doctopus view report.docx          # opens http://127.0.0.1:<port>/<token>/
+doctopus view deck.pptx --no-open  # print the address only
+```
+
+The page's address has a random token in it, and only this computer can
+reach it. Mermaid diagrams and equations are drawn with Mermaid and KaTeX,
+loaded from cdn.jsdelivr.net when a page needs them; everything else comes
+from doctopus itself.
 
 ### Exit codes
 

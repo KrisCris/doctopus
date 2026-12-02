@@ -48,7 +48,8 @@ body {
 
 body {
   display: grid;
-  grid-template-rows: auto 1fr;
+  /* The bar, a banner when there is one, and the rest. */
+  grid-template-rows: auto auto minmax(0, 1fr);
   height: 100dvh;
   background: var(--bg);
   color: var(--text);
@@ -85,6 +86,7 @@ svg.icon {
 /* Header ------------------------------------------------------------------ */
 
 .bar {
+  grid-row: 1;
   display: flex;
   align-items: center;
   gap: 16px;
@@ -112,6 +114,15 @@ svg.icon {
   color: var(--muted);
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.banner {
+  grid-row: 2;
+  padding: 8px 16px;
+  background: color-mix(in srgb, var(--danger) 12%, var(--panel));
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  font-size: 14px;
 }
 
 .bar-actions {
@@ -181,6 +192,7 @@ svg.icon {
 /* Layout ------------------------------------------------------------------ */
 
 .main {
+  grid-row: 3;
   position: relative;
   display: grid;
   grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);

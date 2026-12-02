@@ -1,31 +1,36 @@
-//! doctopus in the browser: the WebAssembly half of the web app in `www/`.
+//! doctopus in the browser: the engine of the web app in `www/`.
 //!
-//! The page hands a document's bytes to [`Conversion::new`], which converts
-//! it as `doctopus convert` does, but in memory: `NAME.md`, `NAME.parts/`
-//! and the Markdown of every embedded document. The page then asks for the
-//! list of files, their bytes, a Markdown file as HTML for its viewer, and
-//! the whole tree as a zip file. Nothing leaves the browser.
+//! [`Conversion`] converts a document as `doctopus convert` does, but in
+//! memory: `NAME.md`, `NAME.parts/` and the Markdown of every embedded
+//! document. The page asks it for the list of files, their bytes, a
+//! Markdown file as HTML for its viewer, and the whole tree as a zip file.
 //!
-//! Build the page with `scripts/build-web.sh`.
+//! The page gets those answers from one of two places:
+//!
+//! - In WebAssembly, in the browser (the `wasm` module), so nothing leaves
+//!   the browser. Build that page with `scripts/build-web.sh`.
+//! - From [`serve`], the local web server of `doctopus view`, which shows
+//!   one file from this computer and follows its changes.
 
 mod html;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod serve;
+#[cfg(target_arch = "wasm32")]
+pub mod wasm;
 
 use std::collections::BTreeMap;
 use std::io::{Cursor, Write as _};
 use std::path::Path;
-use std::sync::Mutex;
 
 use doctopus_core::render::{self, RenderOptions, describe_part};
-use doctopus_core::{Address, Engine, ReadOptions, Registry};
+use doctopus_core::{Address, Document, Engine, ReadOptions, Registry};
 use serde::Serialize;
-use wasm_bindgen::prelude::*;
 use zip::write::SimpleFileOptions;
 
 /// Levels of embedded documents to parse, as in the command line.
 const MAX_DEPTH: u32 = 32;
 
 /// A document converted to linked files, kept for the page to read.
-#[wasm_bindgen]
 #[derive(Debug)]
 pub struct Conversion {
     manifest: Manifest,
@@ -80,18 +85,31 @@ struct Skipped {
     reason: String,
 }
 
-#[wasm_bindgen]
 impl Conversion {
     /// Convert the file `file_name` holding `data`. Fails with the message
     /// the command line would print when the file cannot be read.
-    #[wasm_bindgen(constructor)]
-    pub fn new(data: &[u8], file_name: &str) -> Result<Conversion, String> {
+    pub fn new(data: &[u8], file_name: &str) -> Result<Self, String> {
         let document = engine()
             .parse(data, Some(file_name))
             .map_err(|err| err.to_string())?;
-        let name = stem(file_name);
         let options = RenderOptions::new(Address::parse_with(file_name, |_| true));
-        let converted = render::convert(&document, &name, &options);
+        Ok(Self::from_document(
+            &document,
+            file_name,
+            &stem(file_name),
+            &options,
+        ))
+    }
+
+    /// Lay out a document that is already read. `source` names it for the
+    /// page, and `name` is the `NAME` of `NAME.md` and `NAME.parts`.
+    pub fn from_document(
+        document: &Document,
+        source: &str,
+        name: &str,
+        options: &RenderOptions,
+    ) -> Self {
+        let converted = render::convert(document, name, options);
         let mut files = Vec::new();
         let mut contents = BTreeMap::new();
         for markdown in converted.markdown {
@@ -128,16 +146,16 @@ impl Conversion {
                 reason: skipped.reason,
             })
             .collect();
-        Ok(Self {
+        Self {
             manifest: Manifest {
-                source: file_name.to_string(),
-                name,
+                source: source.to_string(),
+                name: name.to_string(),
                 files,
                 skipped,
                 warnings: converted.warnings,
             },
             contents,
-        })
+        }
     }
 
     /// The files and what they hold, as JSON.
@@ -146,8 +164,17 @@ impl Conversion {
     }
 
     /// The content of the file at `path`.
-    pub fn file(&self, path: &str) -> Option<Vec<u8>> {
-        self.contents.get(path).cloned()
+    pub fn file(&self, path: &str) -> Option<&[u8]> {
+        self.contents.get(path).map(Vec::as_slice)
+    }
+
+    /// The paths of the Markdown files, the document's own first.
+    pub fn markdown_paths(&self) -> impl Iterator<Item = &str> {
+        self.manifest
+            .files
+            .iter()
+            .filter(|entry| entry.markdown)
+            .map(|entry| entry.path.as_str())
     }
 
     /// The Markdown file at `path` as HTML for the viewer; see the `html`
@@ -175,7 +202,6 @@ impl Conversion {
 }
 
 /// The formats this build reads, as JSON: `[{"name": ..., "extensions": [...]}]`.
-#[wasm_bindgen]
 pub fn formats() -> String {
     #[derive(Serialize)]
     struct Format {
@@ -194,32 +220,7 @@ pub fn formats() -> String {
 }
 
 /// The doctopus version.
-#[wasm_bindgen]
-pub fn version() -> String {
-    env!("CARGO_PKG_VERSION").to_string()
-}
-
-/// The message of the last panic, for [`last_panic`].
-static PANIC: Mutex<Option<String>> = Mutex::new(None);
-
-/// Keep the message of a panic for [`last_panic`]. In WebAssembly a panic
-/// aborts instead of unwinding, so the engine cannot turn it into an error
-/// for the one part that caused it: the call fails as a whole, and the page
-/// asks why.
-#[wasm_bindgen(start)]
-pub fn start() {
-    std::panic::set_hook(Box::new(|info| {
-        if let Ok(mut panic) = PANIC.lock() {
-            *panic = Some(info.to_string());
-        }
-    }));
-}
-
-/// The message of the panic that stopped the last call, if one did.
-#[wasm_bindgen]
-pub fn last_panic() -> Option<String> {
-    PANIC.lock().ok()?.take()
-}
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Every reader, in the command line's order.
 fn registry() -> Registry {
@@ -262,7 +263,7 @@ mod tests {
         assert_eq!(manifest["name"], "notes");
         assert_eq!(manifest["files"][0]["path"], "notes.md");
         assert_eq!(manifest["files"][0]["markdown"], true);
-        let markdown = String::from_utf8(conversion.file("notes.md").unwrap()).unwrap();
+        let markdown = String::from_utf8(conversion.file("notes.md").unwrap().to_vec()).unwrap();
         assert!(
             markdown.starts_with("---\nsource: notes.txt\n"),
             "{markdown}"
@@ -271,6 +272,10 @@ mod tests {
         // Text files are kept exactly as written, in a code block.
         assert!(html.contains("<pre><code># Notes &lt;b&gt;\n"), "{html}");
         assert!(conversion.html("missing.md").is_none());
+        assert_eq!(
+            conversion.markdown_paths().collect::<Vec<_>>(),
+            ["notes.md"]
+        );
 
         let zip = conversion.zip().unwrap();
         let mut archive = zip::ZipArchive::new(Cursor::new(zip)).unwrap();

@@ -28,7 +28,7 @@ still runs.
 | `crates/doctopus-archive` | The zip archive reader: each file in an archive becomes a part, read by its own reader. |
 | `crates/doctopus-text` | The plain-text reader. |
 | `crates/doctopus` | The command line. `src/convert.rs` writes documents out as linked Markdown files, laid out by `render::convert` in `doctopus-core`. |
-| `crates/doctopus-web` | The web app: the same conversion in WebAssembly, with a static page in `www/` that shows the files and their links. See [its README](crates/doctopus-web/README.md). |
+| `crates/doctopus-web` | The web app: the same conversion in WebAssembly, with a static page in `www/` that shows the files and their links, and the local server of `doctopus view`, which serves that page with one file's conversion. See [its README](crates/doctopus-web/README.md). |
 | `skills/doctopus` | The agent skill: when and how a coding agent uses doctopus (`SKILL.md`), and how an agent installs doctopus and the skill (`references/install.md`). When a command, option or default changes, update it along with `crates/doctopus/src/guide.md`. |
 | `.claude-plugin/` | Makes the repository a Claude Code plugin marketplace whose one plugin is the skill. |
 | `testdata/corpus.tsv` | The third-party test corpus: sources, file names and hashes. The files are downloaded, not committed. |
@@ -111,6 +111,15 @@ The `wasm-bindgen` command must be the version of the crate in
 `Cargo.lock`; the script stops with the command to install it otherwise.
 When updating the crate, update `wasm-bindgen` in the root `Cargo.toml`
 too, where it is pinned exactly.
+
+`doctopus view` serves the same page from the command line, with
+`www/index.html`, `app.js`, `style.css` and `icon.svg` built into the
+program, so a change to them shows there after `cargo build` without the
+WebAssembly build:
+
+```sh
+cargo run -p doctopus -- view report.docx
+```
 
 ## Releases
 
