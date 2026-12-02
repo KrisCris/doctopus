@@ -47,6 +47,11 @@ follow [Semantic Versioning](https://semver.org/).
   follows the links between them, and downloads one file or all of them as
   a zip file. CI builds it on every run and publishes it at
   <https://kriscris.github.io/doctopus/> after each push to `main`.
+- `doctopus view`: the conversion of a file, as the web app shows it, in
+  the browser. It is served on 127.0.0.1 behind a random token, and the
+  page shows the new conversion whenever the file changes. The command
+  prints the address, opens it unless given `--no-open`, and runs until
+  stopped.
 - `render::convert` in `doctopus-core`: the files of `doctopus convert`,
   laid out in memory.
 - `doctopus info`, `doctopus extract`, `doctopus formats` and

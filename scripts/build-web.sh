@@ -35,7 +35,8 @@ if [ "$have" != "$want" ]; then
   exit 1
 fi
 
-cargo build --release --locked --target wasm32-unknown-unknown -p doctopus-web
+# A cdylib only here: the command line links the crate as a library.
+cargo rustc --release --locked --target wasm32-unknown-unknown -p doctopus-web --lib --crate-type cdylib
 
 rm -rf "$out"
 mkdir -p "$out"

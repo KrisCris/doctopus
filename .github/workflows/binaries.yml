@@ -40,8 +40,12 @@ jobs:
           # and ubuntu-latest moves to newer ones (26.04 needs 2.43).
           - target: x86_64-unknown-linux-gnu
             runner: ubuntu-24.04
+          # Built on the oldest glibc supported. The standard library refers
+          # weakly to pidfd_spawnp (glibc 2.39), calling it only where it
+          # exists; on 24.04 the GNU linker still records glibc 2.39 as
+          # required. rust-lld, which links x86_64, marks that weak.
           - target: aarch64-unknown-linux-gnu
-            runner: ubuntu-24.04-arm
+            runner: ubuntu-22.04-arm
           # Statically linked, so they run on any distribution.
           - target: x86_64-unknown-linux-musl
             runner: ubuntu-latest
@@ -93,13 +97,25 @@ jobs:
           GLIBC_FLOOR: "2.35"
         run: |
           ldd "$BIN"
-          glibc=$(objdump -T "$BIN" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1)
+          # The glibc versions the binary was linked against. The loader
+          # refuses to start it without each one, except those marked WEAK:
+          # the standard library refers weakly to newer functions it only
+          # calls when they exist (pidfd_spawnp of glibc 2.39, to start a
+          # process), and those may be missing.
+          readelf -V "$BIN" | grep 'Name: GLIBC_'
+          glibc=$(readelf -V "$BIN" | awk '/Name: GLIBC_[0-9]/ && !/WEAK/ { print $3 }' | sort -uV | tail -n 1)
           glibc=${glibc#GLIBC_}
           echo "needs glibc $glibc or newer"
           if [ "$(printf '%s\n' "$glibc" "$GLIBC_FLOOR" | sort -V | tail -n 1)" != "$GLIBC_FLOOR" ]; then
             echo "::error::needs glibc $glibc, newer than the $GLIBC_FLOOR in the README"
             exit 1
           fi
+      - name: Run on the oldest glibc supported
+        if: endsWith(matrix.target, '-linux-gnu')
+        # Ubuntu 22.04 has glibc 2.35, the floor checked above.
+        run: |
+          docker run --rm -v "$PWD/$BIN:/doctopus:ro" ubuntu:22.04 sh -c \
+            'ldd --version | head -n 1 && /doctopus --version && /doctopus formats > /dev/null'
       - name: Check the architecture and install Rosetta
         if: matrix.target == 'x86_64-apple-darwin'
         run: |

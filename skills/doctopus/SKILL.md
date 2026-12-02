@@ -1,6 +1,6 @@
 ---
 name: doctopus
-description: Read, search, extract from and convert Word, Excel, PowerPoint, Visio and PDF files (.docx .doc .xlsx .xls .xlsb .pptx .ppt .vsdx .vsd .pdf and their macro and template variants) with the doctopus command-line tool, including everything embedded in them, such as a workbook inside a slide, files attached to a PDF, and images. Use this skill whenever a task needs what is inside an Office or PDF file. That covers reading or summarizing it, answering questions about it, finding something in it, and pulling out a table, sheet, slide, page, picture or attachment. It also covers turning one or many documents into Markdown files. Use it even when the user does not mention doctopus, and use it instead of unzipping the file, parsing its XML, or writing python-docx, openpyxl, python-pptx or PDF-library code.
+description: Read, search, extract from and convert Word, Excel, PowerPoint, Visio and PDF files (.docx .doc .xlsx .xls .xlsb .pptx .ppt .vsdx .vsd .pdf and their macro and template variants) with the doctopus command-line tool, including everything embedded in them, such as a workbook inside a slide, files attached to a PDF, and images. Use this skill whenever a task needs what is inside an Office or PDF file. That covers reading or summarizing it, answering questions about it, finding something in it, and pulling out a table, sheet, slide, page, picture or attachment. It also covers turning one or many documents into Markdown files, and showing the user a live preview of a conversion in their browser. Use it even when the user does not mention doctopus, and use it instead of unzipping the file, parsing its XML, or writing python-docx, openpyxl, python-pptx or PDF-library code.
 ---
 
 # doctopus
@@ -63,6 +63,7 @@ parsing the file some other way.
 | Pictures or attachments saved | `doctopus extract FILE` (to `NAME.parts/` next to FILE) or `-o DIR` |
 | A survey of several files | `doctopus info a.docx b.xlsx c.pdf` |
 | Many files converted | `doctopus convert docs/*.docx docs/*.pdf -o converted` |
+| To see the conversion themselves, in a browser | `doctopus view FILE`, in the background (see section 6) |
 | Anything not covered here | `doctopus guide`, which prints the full usage guide |
 
 For a file you have not seen yet, `info` is a cheap first step. It lists the
@@ -139,7 +140,25 @@ don't guess. The exit codes:
 
 ## 6. For people who want to look themselves
 
-If the user wants to browse a conversion with their own eyes, point them
-to the web app at <https://kriscris.github.io/doctopus/>. It converts a
-dropped file in the browser, uploads nothing, and shows the files as a
-tree beside a viewer that follows the links between them.
+When the user wants to see a conversion with their own eyes ("show me",
+"preview it", "what does it look like as Markdown"), run `doctopus view
+FILE`. It converts the file as `convert` would, serves the result on
+127.0.0.1 and opens it in their browser: each Markdown file rendered with
+its pictures, diagrams and equations, every file in a tree, each one
+downloadable. When the file changes, the page shows the new conversion.
+
+- The command keeps running until it is stopped, so start it in the
+  background, or it blocks you. It prints `url: http://127.0.0.1:...`;
+  give the user that address, since the page may have opened behind other
+  windows. If you have a browser of your own, you can open the address
+  there too.
+- Add `--no-open` when the user is not at this computer's screen, for
+  example over SSH, and tell them the address only works on this computer.
+- Stop the command when the user is done, or tell them how to stop it.
+- If `view` is an unknown command (exit code 2), the installed doctopus
+  is older than this skill. Offer to update it with
+  [references/install.md](references/install.md).
+
+For a file that is not on this computer, point the user to the web app
+at <https://kriscris.github.io/doctopus/>. It converts a dropped file in
+the browser, uploads nothing, and shows the same tree and viewer.

@@ -15,6 +15,7 @@ mod load;
 mod output;
 mod paths;
 mod read;
+mod view;
 
 use std::process::ExitCode;
 
@@ -33,6 +34,7 @@ fn main() -> ExitCode {
             Command::Info(args) => info::run(args, cli.max_depth),
             Command::Extract(args) => extract::run(args, cli.max_depth),
             Command::Convert(args) => convert::run(args, cli.max_depth),
+            Command::View(args) => view::run(args, cli.max_depth),
             Command::Formats(args) => info::formats(args),
             Command::Guide => output::print(GUIDE),
         };

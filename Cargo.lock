@@ -307,6 +307,7 @@ dependencies = [
  "doctopus-office",
  "doctopus-pdf",
  "doctopus-text",
+ "doctopus-web",
  "serde",
  "serde_json",
  "zip",

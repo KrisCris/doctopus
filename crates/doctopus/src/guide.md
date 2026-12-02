@@ -46,6 +46,18 @@ names the file to read first. Visio pages also get a Mermaid
 flowchart of their connections. Files doctopus cannot read are saved as
 they are and linked.
 
+## Showing a conversion in the browser
+
+`doctopus view FILE` lets a person look at the conversion that `convert`
+would write, in their browser: each Markdown file rendered with its
+pictures, Mermaid diagrams and equations, and every file in a tree, ready
+to download. It converts the file in memory, serves the page on
+127.0.0.1 and opens it. It prints `url:` with the page's address and runs
+until stopped; whenever the file changes, the page shows the new
+conversion. Start it in the background, give the address to the person,
+and stop it when they are done with it. `--no-open` only prints the
+address, and `--port N` serves on port N.
+
 ## Embedded content
 
 Every image, embedded document and attachment has an id: `img1`, `emb2`,

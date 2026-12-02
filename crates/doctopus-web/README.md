@@ -5,6 +5,10 @@ static web page converts a dropped document in WebAssembly, exactly as
 `doctopus convert` does, without a server: the file never leaves the
 browser.
 
+`doctopus view FILE` shows the same page for a file on this computer: the
+command line converts the file and serves the page with its conversion on
+127.0.0.1, and the page shows each new conversion when the file changes.
+
 - The file tree on the left holds `NAME.md`, the pictures and files in
   `NAME.parts/`, and the Markdown of every embedded document at
   `NAME.parts/<id>/<Stem>.md`.
@@ -37,11 +41,20 @@ to `main`.
 
 ## How it works
 
-- `src/lib.rs` is the module's interface: `Conversion::new(bytes, name)`
-  reads the document with every doctopus reader and lays out its files with
+- `src/lib.rs` holds `Conversion`: `Conversion::new(bytes, name)` reads
+  the document with every doctopus reader and lays out its files with
   `doctopus_core::render::convert`, the same code the command line writes
   to disk. The page then asks for the list of files, their bytes, a
-  Markdown file as HTML, and a zip file of everything.
+  Markdown file as HTML, and a zip file of everything. `src/wasm.rs`
+  exports it to JavaScript.
+- `src/serve.rs` is the web server of `doctopus view`. It serves the
+  page's files, built into the program, and answers the page's questions
+  from a `Conversion` the command line made, converting the file again
+  when it changes. It listens on 127.0.0.1 only, every address starts with
+  a random token, and requests must name the server as their host, so that
+  neither other users of the computer nor web pages can read the document.
+  The page knows it is served from the `data-served` the server adds to its
+  root element.
 - `src/html.rs` turns a Markdown file into HTML for the viewer. Documents
   are untrusted, so the HTML keeps only the renderer's own `<br>`, `<sup>`
   and `<sub>` tags and shows any other HTML as text. Links keep only web and

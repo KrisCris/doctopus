@@ -1,6 +1,6 @@
 [package]
 name = "doctopus-web"
-description = "doctopus in the browser: converts documents to linked Markdown files in WebAssembly, without a server"
+description = "doctopus in the browser: converts documents to linked Markdown files in WebAssembly, or serves one file's conversion from this computer"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,12 +10,9 @@ repository.workspace = true
 keywords.workspace = true
 categories.workspace = true
 readme = "README.md"
-# The web page's engine, built with scripts/build-web.sh; not a library to
-# publish.
-publish = false
 
-[lib]
-crate-type = ["cdylib", "rlib"]
+# scripts/build-web.sh builds the WebAssembly module as a cdylib; the
+# command line uses the crate as a library, for `doctopus view`.
 
 [dependencies]
 doctopus-archive.workspace = true
@@ -26,8 +23,10 @@ doctopus-text.workspace = true
 pulldown-cmark.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-wasm-bindgen.workspace = true
 zip.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen.workspace = true
 
 [lints]
 workspace = true

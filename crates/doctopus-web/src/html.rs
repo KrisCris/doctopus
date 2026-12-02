@@ -144,7 +144,7 @@ fn resolve(dir: &str, url: &str) -> Option<String> {
 }
 
 /// `url` with `%XX` escapes decoded, when they form UTF-8.
-fn percent_decoded(url: &str) -> String {
+pub(crate) fn percent_decoded(url: &str) -> String {
     let bytes = url.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
