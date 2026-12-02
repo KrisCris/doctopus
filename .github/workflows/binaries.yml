@@ -40,8 +40,12 @@ jobs:
           # and ubuntu-latest moves to newer ones (26.04 needs 2.43).
           - target: x86_64-unknown-linux-gnu
             runner: ubuntu-24.04
+          # Built on the oldest glibc supported. The standard library refers
+          # weakly to pidfd_spawnp (glibc 2.39), calling it only where it
+          # exists; on 24.04 the GNU linker still records glibc 2.39 as
+          # required. rust-lld, which links x86_64, marks that weak.
           - target: aarch64-unknown-linux-gnu
-            runner: ubuntu-24.04-arm
+            runner: ubuntu-22.04-arm
           # Statically linked, so they run on any distribution.
           - target: x86_64-unknown-linux-musl
             runner: ubuntu-latest
