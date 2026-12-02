@@ -8,8 +8,10 @@ browser.
 - The file tree on the left holds `NAME.md`, the pictures and files in
   `NAME.parts/`, and the Markdown of every embedded document at
   `NAME.parts/<id>/<Stem>.md`.
-- The viewer renders the selected Markdown file with its pictures, and
-  draws Visio diagrams from their Mermaid blocks. A link to another
+- The viewer renders the selected Markdown file with its pictures, draws
+  Visio diagrams from their Mermaid blocks, and typesets equations
+  (`$...$` and `$$...$$`, which Word and PowerPoint equations become) with
+  KaTeX. A link to another
   converted file opens it and selects it in the tree; the page's address
   (`#/NAME.parts/emb1/Budget.md`) names the file shown, so the back button
   and bookmarks work.
@@ -47,9 +49,9 @@ to `main`.
 - `www/worker.js` runs the module in a Web Worker. In WebAssembly a panic
   aborts instead of unwinding, so a reader that panics fails the whole file
   rather than one embedded part, and the page starts a fresh worker.
-- `www/app.js` is the page. Mermaid is the one thing loaded from elsewhere:
-  a pinned release from jsdelivr, checked against its hash, and only when a
-  file has a diagram. The page's Content Security Policy allows nothing
-  else.
+- `www/app.js` is the page. Mermaid and KaTeX are the only things loaded
+  from elsewhere: pinned releases from jsdelivr, checked against their
+  hashes, and only when a file has a diagram or an equation. The page's
+  Content Security Policy allows nothing else.
 
 Licensed under either of Apache-2.0 or MIT, at your option.
