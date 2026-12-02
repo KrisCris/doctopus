@@ -36,8 +36,10 @@ jobs:
       matrix:
         include:
           # Linked against the system's glibc, like most Linux programs.
+          # Pinned: a binary needs the glibc of the system it was built on,
+          # and ubuntu-latest moves to newer ones (26.04 needs 2.43).
           - target: x86_64-unknown-linux-gnu
-            runner: ubuntu-latest
+            runner: ubuntu-24.04
           - target: aarch64-unknown-linux-gnu
             runner: ubuntu-24.04-arm
           # Statically linked, so they run on any distribution.
