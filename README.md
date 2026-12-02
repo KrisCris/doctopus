@@ -246,9 +246,9 @@ wrote; `--json` prints it as JSON.
 
 **<https://kriscris.github.io/doctopus/>** converts a document the same
 way, in WebAssembly, without uploading it. It shows the converted files as
-a tree, renders each Markdown file with its pictures and diagrams, follows
-the links between them, and downloads any file or all of them as a zip
-file. The page is [`crates/doctopus-web`](crates/doctopus-web); build it
+a tree, renders each Markdown file with its pictures, diagrams and
+equations, follows the links between them, and downloads any file or all
+of them as a zip file. The page is [`crates/doctopus-web`](crates/doctopus-web); build it
 yourself with `scripts/build-web.sh`.
 
 ### Exit codes

@@ -4,8 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- Converted documents are untrusted: nothing on this page may load from
-       elsewhere, except the pinned Mermaid release that draws diagrams. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/mermaid@12.2.0/dist/mermaid.min.js; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; worker-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+       elsewhere, except the pinned Mermaid release that draws diagrams and
+       the pinned KaTeX release, with its fonts, that typesets equations. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/mermaid@12.2.0/dist/mermaid.min.js https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css; font-src 'self' https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/fonts/; img-src 'self' blob: data:; connect-src 'self'; worker-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>doctopus</title>
   <meta name="description" content="Convert Word, Excel, PowerPoint, Visio and PDF files to linked Markdown in your browser. Nothing is uploaded.">

@@ -741,6 +741,27 @@ li[aria-selected="true"] > .row .row-save {
   color: var(--faint);
 }
 
+.content .math-display {
+  display: block;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.content .math:not(.typeset) {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  color: var(--muted);
+}
+
+.content .math-display:not(.typeset) {
+  margin: 1em 0;
+  white-space: pre-wrap;
+}
+
+.content .math.not-typeset {
+  cursor: help;
+}
+
 .content.source {
   max-width: none;
 }

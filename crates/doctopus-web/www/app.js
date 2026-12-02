@@ -5,9 +5,20 @@
 // Links between converted files point at such addresses (see the doctopus-web
 // crate's html module), so following them, and going back, needs no code here.
 
+// Loaded only when a file needs them, from pinned releases checked against
+// their hashes. index.html's Content Security Policy names these very files.
 const MERMAID = {
   src: 'https://cdn.jsdelivr.net/npm/mermaid@12.2.0/dist/mermaid.min.js',
   integrity: 'sha384-8xUhuLNMjW/cI2Dacg3DR4WliYznvIg0LVG1stctThKD/YVrJFI9TNCFxft5NYgp',
+};
+const KATEX = {
+  src: 'https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js',
+  integrity: 'sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE',
+  // Its fonts load from dist/fonts/ next to it.
+  style: {
+    href: 'https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css',
+    integrity: 'sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG',
+  },
 };
 
 // Pictures every browser shows, by extension.
@@ -427,6 +438,7 @@ function render() {
       img.replaceWith(link);
     }
     drawDiagrams(content);
+    typeset(content);
   } else if (entry.markdown || (isText(entry) && bytes.length <= TEXT_LIMIT)) {
     content.className = 'content source';
     const pre = document.createElement('pre');
@@ -473,27 +485,20 @@ content.addEventListener('click', (event) => {
 let mermaid = null;
 
 function loadMermaid() {
-  mermaid ??= new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = MERMAID.src;
-    script.integrity = MERMAID.integrity;
-    script.crossOrigin = 'anonymous';
-    script.referrerPolicy = 'no-referrer';
-    script.onload = () => {
+  mermaid ??= loadScript(MERMAID).then(
+    () => {
       window.mermaid.initialize({
         startOnLoad: false,
         securityLevel: 'strict',
         theme: darkScheme.matches ? 'dark' : 'default',
       });
-      resolve(window.mermaid);
-    };
-    script.onerror = () => {
+      return window.mermaid;
+    },
+    (err) => {
       mermaid = null;
-      script.remove();
-      reject(new Error('Mermaid could not be loaded from cdn.jsdelivr.net'));
-    };
-    document.head.append(script);
-  });
+      throw new Error(`Mermaid could not be loaded from cdn.jsdelivr.net (${err.message})`);
+    },
+  );
   return mermaid;
 }
 
@@ -511,6 +516,83 @@ async function drawDiagrams(article) {
       block.title = `Diagram not drawn: ${err.message}`;
     }
   }
+}
+
+let katex = null;
+
+function loadKatex() {
+  katex ??= Promise.all([loadScript(KATEX), loadStyle(KATEX.style)]).then(
+    () => window.katex,
+    (err) => {
+      katex = null;
+      throw new Error(`KaTeX could not be loaded from cdn.jsdelivr.net (${err.message})`);
+    },
+  );
+  return katex;
+}
+
+// Equations come as their TeX in `.math` elements (see the doctopus-web
+// crate's html module); until KaTeX has loaded, or if it cannot, the TeX
+// shows as it is.
+async function typeset(article) {
+  const equations = [...article.querySelectorAll('.math')];
+  if (equations.length === 0) return;
+  try {
+    const library = await loadKatex();
+    for (const equation of equations) {
+      if (!equation.isConnected) continue;
+      const display = equation.classList.contains('math-display');
+      // An equation KaTeX cannot read shows its TeX in red, with the reason
+      // as a tooltip; `trust: false` keeps \href and the like inert.
+      library.render(equation.textContent.trim(), equation, {
+        displayMode: display,
+        throwOnError: false,
+        trust: false,
+        strict: 'ignore',
+        maxSize: 20,
+        maxExpand: 500,
+      });
+      equation.classList.add('typeset');
+    }
+  } catch (err) {
+    for (const equation of equations) {
+      equation.classList.add('not-typeset');
+      equation.title = `Equation not typeset: ${err.message}`;
+    }
+  }
+}
+
+function loadScript({ src, integrity }) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = src;
+    script.integrity = integrity;
+    script.crossOrigin = 'anonymous';
+    script.referrerPolicy = 'no-referrer';
+    script.onload = resolve;
+    script.onerror = () => {
+      script.remove();
+      reject(new Error(`${baseName(src)} failed`));
+    };
+    document.head.append(script);
+  });
+}
+
+function loadStyle({ href, integrity }) {
+  return new Promise((resolve, reject) => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    link.integrity = integrity;
+    link.crossOrigin = 'anonymous';
+    link.referrerPolicy = 'no-referrer';
+    link.onload = resolve;
+    link.onerror = () => {
+      link.remove();
+      reject(new Error(`${baseName(href)} failed`));
+    };
+    document.head.append(link);
+  });
 }
 
 // ---------------------------------------------------------------------------

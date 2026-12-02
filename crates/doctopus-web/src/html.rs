@@ -11,7 +11,10 @@
 //!   a source, for the page to fill in;
 //! - a picture on the web becomes a link to it;
 //! - links to anything else stay text, with the target as a tooltip;
-//! - Mermaid blocks become `<pre class="mermaid">` for the page to draw.
+//! - Mermaid blocks become `<pre class="mermaid">` for the page to draw;
+//! - equations, `$...$` and `$$...$$` as the renderer writes them, become
+//!   `<span class="math math-inline">` and `<span class="math math-display">`
+//!   holding their TeX, for the page to typeset.
 
 use pulldown_cmark::{CodeBlockKind, CowStr, Event, Options, Parser, Tag, TagEnd, html};
 
@@ -23,6 +26,7 @@ pub(crate) fn to_html(markdown: &str, path: &str, exists: impl Fn(&str) -> bool)
         | Options::ENABLE_FOOTNOTES
         | Options::ENABLE_STRIKETHROUGH
         | Options::ENABLE_TASKLISTS
+        | Options::ENABLE_MATH
         | Options::ENABLE_YAML_STYLE_METADATA_BLOCKS;
     let mut parser = Parser::new_ext(markdown, options);
     let mut events = Vec::new();
@@ -256,7 +260,9 @@ fn text_until(parser: &mut Parser<'_>, mut is_end: impl FnMut(&TagEnd) -> bool) 
     for event in parser.by_ref() {
         match event {
             Event::End(end) if is_end(&end) => break,
-            Event::Text(t) | Event::Code(t) => text.push_str(&t),
+            Event::Text(t) | Event::Code(t) | Event::InlineMath(t) | Event::DisplayMath(t) => {
+                text.push_str(&t)
+            }
             Event::SoftBreak | Event::HardBreak => text.push(' '),
             _ => {}
         }
@@ -392,6 +398,28 @@ mod tests {
             html.contains("<pre class=\"mermaid\">flowchart TD\n    n1[&quot;x&quot;] --&gt;|&quot;a&amp;b&quot;| n2\n</pre>"),
             "{html}"
         );
+    }
+
+    #[test]
+    fn equations_are_kept_as_tex_for_the_page() {
+        let html = render(
+            "Area $\\pi r^2$ of <b>.\n\n$$\n\\frac{a}{b} < c \\\\ x\n$$\n\n\
+             Costs $5 and $10, or $20,000.\n\n`$x$` and ![$y$](report.parts/a%20b.png)",
+        );
+        assert!(
+            html.contains("<span class=\"math math-inline\">\\pi r^2</span>"),
+            "{html}"
+        );
+        assert!(
+            html.contains(
+                "<span class=\"math math-display\">\n\\frac{a}{b} &lt; c \\\\ x\n</span>"
+            ),
+            "{html}"
+        );
+        // Amounts of money are not equations.
+        assert!(html.contains("Costs $5 and $10, or $20,000."), "{html}");
+        assert!(html.contains("<code>$x$</code>"), "{html}");
+        assert!(html.contains("alt=\"y\""), "{html}");
     }
 
     #[test]
