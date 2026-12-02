@@ -6,6 +6,12 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The skill's install guide copies the skill from the latest release,
+  checked against `SHA256SUMS`, so that it matches the installed program.
+  It falls back to the `main` branch when a release has no skill archive.
+
 ## [0.1.0] - 2026-12-01
 
 ### Added
@@ -41,7 +47,8 @@ follow [Semantic Versioning](https://semver.org/).
   Office and PDF files, finds the program in `~/.doctopus/bin`,
   `$DOCTOPUS_HOME/bin` or on the `PATH`, and offers to install it there.
   Its install guide lets an agent set up doctopus and the skill on its
-  own.
+  own. Releases have the skill packaged as `doctopus-skill-VERSION.tar.gz`
+  and `.zip`.
 - A web app (`crates/doctopus-web`, built with `scripts/build-web.sh`) that
   converts a document in the browser, in WebAssembly, as `doctopus convert`
   does. It shows the converted files as a tree, renders each Markdown file

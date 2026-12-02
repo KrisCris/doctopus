@@ -148,7 +148,11 @@ claude plugin install doctopus@doctopus
 ```
 
 For other agents, copy the `skills/doctopus` folder to where they load
-skills from, for example `~/.codex/skills/` for Codex. If your agent
+skills from, for example `~/.codex/skills/` for Codex. Each
+[release](https://github.com/KrisCris/doctopus/releases) also has the
+skill packaged as `doctopus-skill-VERSION.tar.gz` and `.zip`, which hold
+the `doctopus` folder; the zip file suits apps that install a skill from
+one. If your agent
 doesn't support skills, add a line like this to its instructions
 (`AGENTS.md`, `CLAUDE.md`, ...):
 

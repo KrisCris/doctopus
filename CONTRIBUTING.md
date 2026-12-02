@@ -32,7 +32,7 @@ still runs.
 | `skills/doctopus` | The agent skill: when and how a coding agent uses doctopus (`SKILL.md`), and how an agent installs doctopus and the skill (`references/install.md`). When a command, option or default changes, update it along with `crates/doctopus/src/guide.md`. |
 | `.claude-plugin/` | Makes the repository a Claude Code plugin marketplace whose one plugin is the skill. |
 | `testdata/corpus.tsv` | The third-party test corpus: sources, file names and hashes. The files are downloaded, not committed. |
-| `scripts/` | Fetching the corpus, checking release binaries, collecting third-party licenses, building and checking the web app. |
+| `scripts/` | Fetching the corpus, checking release binaries, collecting third-party licenses, packaging the skill, building and checking the web app. |
 | `docs/adding-a-format.md` | How to add a reader for a new file type. |
 | `docs/pdf.md` | How PDF maps onto the document model, and why the PDF reader uses hayro. |
 
@@ -125,11 +125,14 @@ cargo run -p doctopus -- view report.docx
 
 1. Update the version in the root `Cargo.toml` and `CHANGELOG.md`.
 2. Tag the commit `vX.Y.Z` and push the tag.
-3. The release workflow builds and checks the binaries and attaches them
-   to a draft GitHub release. Review the draft and publish it.
+3. The release workflow builds and checks the binaries, packages the skill
+   in `skills/doctopus` as `doctopus-skill-X.Y.Z.tar.gz` and `.zip`
+   (`scripts/package-skill.py`), and attaches them all, with a
+   `SHA256SUMS` file, to a draft GitHub release. Review the draft and
+   publish it.
 
-The release workflow can also be run by hand to build the binaries without
-releasing.
+The release workflow can also be run by hand to build the binaries and
+the skill archives without releasing.
 
 Both CI (the Binaries jobs) and the release workflow build the binaries
 with `.github/workflows/binaries.yml`, which holds the list of targets:

@@ -122,7 +122,9 @@ only if they agree.
 ## B. The skill
 
 The skill is the folder `skills/doctopus` in the repository: `SKILL.md`
-and `references/`. Install it the way the user's agent loads skills.
+and `references/`. Each release also has it packaged as
+`doctopus-skill-VERSION.tar.gz` and `doctopus-skill-VERSION.zip`, listed in
+`SHA256SUMS`. Install it the way the user's agent loads skills.
 
 **Claude Code**, with the `claude` command available:
 
@@ -142,34 +144,84 @@ skills from:
 - Codex: `~/.codex/skills/`.
 - Other agents: see their documentation on Agent Skills.
 
-On macOS and Linux, this copies the skill from the repository's `main`
-branch into `DEST`:
+The commands below copy the skill from the latest release into the skills
+folder, after checking it against `SHA256SUMS`. That skill matches the
+program installed in part A1. If the latest release has no skill archive,
+they copy the skill from the repository's `main` branch instead.
+
+**macOS and Linux.** Set `dest` to the agent's skills folder, then run it
+as one command; it runs in `sh`, whatever the current shell is:
 
 ```sh
-DEST=~/.claude/skills   # or the folder for your agent
+sh <<'EOF'
+set -eu
+dest="$HOME/.claude/skills"   # or the folder for your agent
 tmp=$(mktemp -d)
-curl -fsSL https://codeload.github.com/KrisCris/doctopus/tar.gz/refs/heads/main | tar -xz -C "$tmp"
-mkdir -p "$DEST"
-rm -rf "$DEST/doctopus"
-cp -R "$tmp/doctopus-main/skills/doctopus" "$DEST/doctopus"
+cd "$tmp"
+api=https://api.github.com/repos/KrisCris/doctopus/releases/latest
+url=$(curl -fsSL "$api" | grep -o 'https://[^"]*/doctopus-skill-[^"/]*\.tar\.gz' | head -n 1)
+if [ -n "$url" ]; then
+  name=${url##*/}
+  curl -fsSL -o "$name" "$url"
+  curl -fsSL -o SHA256SUMS "${url%/*}/SHA256SUMS"
+  if command -v sha256sum > /dev/null; then
+    grep "  $name\$" SHA256SUMS | sha256sum -c -
+  else
+    grep "  $name\$" SHA256SUMS | shasum -a 256 -c -
+  fi
+  tar -xzf "$name"
+  src=doctopus
+else
+  echo "no skill in the latest release; copying it from the main branch" >&2
+  curl -fsSL https://codeload.github.com/KrisCris/doctopus/tar.gz/refs/heads/main | tar -xz
+  src=doctopus-main/skills/doctopus
+fi
+mkdir -p "$dest"
+rm -rf "$dest/doctopus"
+cp -R "$src" "$dest/doctopus"
+cd /
 rm -rf "$tmp"
-ls "$DEST/doctopus"
+ls "$dest/doctopus"
+echo "installed: $dest/doctopus"
+EOF
 ```
 
-In PowerShell:
+**Windows** (PowerShell), with `$dest` set the same way:
 
 ```powershell
+$ErrorActionPreference = 'Stop'
 $dest = Join-Path $HOME '.claude\skills'   # or the folder for your agent
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid())
 New-Item -ItemType Directory $tmp | Out-Null
-Invoke-WebRequest 'https://codeload.github.com/KrisCris/doctopus/zip/refs/heads/main' -OutFile (Join-Path $tmp 'main.zip') -UseBasicParsing
-Expand-Archive (Join-Path $tmp 'main.zip') -DestinationPath $tmp
+$release = try { Invoke-RestMethod 'https://api.github.com/repos/KrisCris/doctopus/releases/latest' } catch { $null }
+$asset = $release.assets | Where-Object { $_.name -like 'doctopus-skill-*.zip' } | Select-Object -First 1
+if ($asset) {
+  $sums = $release.assets | Where-Object { $_.name -eq 'SHA256SUMS' } | Select-Object -First 1
+  $zip = Join-Path $tmp $asset.name
+  Invoke-WebRequest $asset.browser_download_url -OutFile $zip -UseBasicParsing
+  Invoke-WebRequest $sums.browser_download_url -OutFile (Join-Path $tmp 'SHA256SUMS') -UseBasicParsing
+  $line = Get-Content (Join-Path $tmp 'SHA256SUMS') | Where-Object { $_ -like "*  $($asset.name)" } | Select-Object -First 1
+  $expected = ($line -split '\s+')[0]
+  if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected.ToUpper()) { throw 'checksum mismatch' }
+  Expand-Archive $zip -DestinationPath $tmp
+  $src = Join-Path $tmp 'doctopus'
+} else {
+  Write-Warning 'no skill in the latest release; copying it from the main branch'
+  Invoke-WebRequest 'https://codeload.github.com/KrisCris/doctopus/zip/refs/heads/main' -OutFile (Join-Path $tmp 'main.zip') -UseBasicParsing
+  Expand-Archive (Join-Path $tmp 'main.zip') -DestinationPath $tmp
+  $src = Join-Path $tmp 'doctopus-main\skills\doctopus'
+}
 New-Item -ItemType Directory -Force $dest | Out-Null
 Remove-Item -Recurse -Force (Join-Path $dest 'doctopus') -ErrorAction SilentlyContinue
-Copy-Item -Recurse (Join-Path $tmp 'doctopus-main\skills\doctopus') (Join-Path $dest 'doctopus')
+Copy-Item -Recurse $src (Join-Path $dest 'doctopus')
 Remove-Item -Recurse -Force $tmp
 Get-ChildItem (Join-Path $dest 'doctopus')
+"installed: $(Join-Path $dest 'doctopus')"
 ```
+
+An app that installs a skill from a zip file can take
+`doctopus-skill-VERSION.zip` from the release as it is: it holds the
+`doctopus` folder.
 
 An agent that doesn't support skills can get a note in its instructions
 file (`AGENTS.md`, `CLAUDE.md`, ...) instead:
