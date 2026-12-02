@@ -143,7 +143,10 @@ binary:
   glibc's own libraries and libgcc_s, and the others only libraries the
   operating system provides (`scripts/check-binary.py`).
 - The glibc builds must not need a glibc newer than the 2.35 promised in
-  the README.
+  the README (`readelf -V`; versions marked weak, which the loader does
+  not insist on, do not count), and must run in an Ubuntu 22.04
+  container, whose glibc is 2.35. The arm64 one is built on Ubuntu 22.04
+  itself: there the GNU linker cannot record a newer glibc.
 - `doctopus --version` and `doctopus formats` must run.
 
 It then uploads an archive with the README, the licenses and
